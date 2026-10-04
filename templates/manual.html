@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual Control - Cybro</title>
+    <link rel="stylesheet" href="../static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* Manual control page specific styles */
+        .manual-container {
+            display: grid;
+            grid-template-columns: 1fr 3fr 1fr;
+            gap: 1.5rem;
+            padding: 2rem;
+            min-height: calc(100vh - 200px);
+            margin-bottom: 2rem;
+        }
+        
+        /* Make control sections scrollable */
+        .left-controls, .right-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: 600px; /* Match camera panel height */
+            overflow-y: auto; /* Enable vertical scrolling */
+            padding-right: 5px; /* Add padding for scrollbar */
+            scrollbar-width: thin; /* Firefox */
+            scrollbar-color: var(--primary-color) rgba(0,0,0,0.2); /* Firefox */
+        }
+        
+        /* Scrollbar styling for Webkit browsers */
+        .left-controls::-webkit-scrollbar,
+        .right-controls::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .left-controls::-webkit-scrollbar-track,
+        .right-controls::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+        
+        .left-controls::-webkit-scrollbar-thumb,
+        .right-controls::-webkit-scrollbar-thumb {
+            background-color: var(--primary-color);
+            border-radius: 10px;
+        }
+        
+        .control-section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.1);
+            margin-bottom: 1rem;
+        }
+        
+        .control-section:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        
+        /* Different sized keys */
+        .control-btn {
+            background-color: var(--card-bg);
+            border: 1px solid rgba(0, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            transition: var(--transition);
+            cursor: pointer;
+            margin-bottom: 0.5rem;
+        }
+        
+        /* Primary movement keys - larger */
+        .control-btn[data-key="w"],
+        .control-btn[data-key="a"],
+        .control-btn[data-key="s"],
+        .control-btn[data-key="d"],
+        .control-btn[data-key="space"] {
+            padding: 1rem;
+            background-color: rgba(0, 255, 255, 0.05);
+        }
+        
+        /* Emergency stop - largest */
+        .control-btn[data-key="space"] {
+            padding: 1.2rem;
+            background-color: rgba(255, 0, 0, 0.1);
+            border-color: rgba(255, 0, 0, 0.3);
+        }
+        
+        /* Secondary movement keys - medium */
+        .control-btn[data-key="q"],
+        .control-btn[data-key="e"],
+        .control-btn[data-key="z"],
+        .control-btn[data-key="c"],
+        .control-btn[data-key="r"],
+        .control-btn[data-key="l"] {
+            padding: 0.9rem;
+        }
+        
+        /* Speed controls - highlight */
+        .control-btn[data-key="1"],
+        .control-btn[data-key="2"],
+        .control-btn[data-key="3"] {
+            background-color: rgba(0, 255, 255, 0.08);
+        }
+        
+        .control-btn:hover {
+            transform: translateY(-3px);
+            border-color: var(--primary-color);
+            box-shadow: var(--glow);
+        }
+        
+        .control-btn:active {
+            transform: translateY(0);
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+        }
+        
+        .key {
+            background-color: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--primary-color);
+            border-radius: 4px;
+            padding: 0.3rem 0.8rem;
+            font-family: var(--font-secondary);
+            font-weight: bold;
+            color: var(--primary-color);
+            min-width: 30px;
+            text-align: center;
+        }
+        
+        .function {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+        }
+        
+        /* Make camera panel match gesture recognition size */
+        .camera-panel {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            height: auto;
+            max-height: 600px;
+            width: 80%;
+            max-width: 800px;
+            margin: 0 auto;
+            box-shadow: var(--shadow);
+        }
+        
+        .camera-header {
+            background-color: rgba(0, 0, 0, 0.3);
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.1);
+        }
+        
+        .camera-title {
+            color: var(--primary-color);
+            font-family: var(--font-secondary);
+            letter-spacing: 1px;
+            margin: 0;
+        }
+        
+        .camera-content {
+            flex: 1;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .camera-feed {
+            height: 400px;
+            background-color: var(--dark-accent);
+            border-radius: 4px;
+            border: 1px solid rgba(0, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .camera-feed img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        
+        .camera-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            text-align: center;
+        }
+        
+        .camera-icon {
+            font-size: 3rem;
+            color: var(--primary-color);
+        }
+        
+        .control-info {
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+            padding: 0.8rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            border: 1px solid rgba(0, 255, 255, 0.1);
+        }
+        
+        .control-info h4 {
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+            font-size: 1rem;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .action-btn {
+            flex: 1;
+            padding: 0.8rem;
+            border: none;
+            border-radius: 4px;
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        
+        .action-btn:hover {
+            background-color: var(--secondary-color);
+            box-shadow: var(--glow);
+        }
+        
+        .action-btn.secondary {
+            background-color: transparent;
+            border: 1px solid var(--primary-color);
+            color: var(--primary-color);
+        }
+        
+        .action-btn.secondary:hover {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+        }
+        
+        .status-bar {
+            background-color: rgba(0, 0, 0, 0.3);
+            padding: 0.5rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid rgba(0, 255, 255, 0.1);
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .indicator-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: var(--primary-color);
+            animation: pulse 1.5s infinite;
+        }
+        
+        /* Section headers with sticky positioning */
+        .control-section h3 {
+            position: sticky;
+            top: 0;
+            background-color: var(--bg-color);
+            padding: 0.5rem 0;
+            margin: 0 0 0.5rem 0;
+            z-index: 5;
+            color: var(--primary-color);
+            border-bottom: 1px solid rgba(0, 255, 255, 0.2);
+        }
+        
+        /* Responsive adjustments */
+        @media screen and (max-width: 1200px) {
+            .manual-container {
+                grid-template-columns: 1fr 2fr 1fr;
+            }
+            
+            .camera-panel {
+                width: 90%;
+            }
+        }
+        
+        @media screen and (max-width: 992px) {
+            .manual-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto;
+                min-height: auto;
+                gap: 2rem;
+            }
+            
+            .left-controls, .right-controls {
+                max-height: 300px;
+                flex-direction: column;
+                overflow-y: auto;
+                padding: 0 1rem;
+            }
+            
+            .control-section {
+                width: 100%;
+            }
+            
+            .control-btn {
+                width: 100%;
+            }
+            
+            .camera-panel {
+                width: 95%;
+                max-width: 600px;
+                height: auto;
+            }
+            
+            .camera-feed {
+                height: 350px;
+            }
+        }
+        
+        @media screen and (max-width: 576px) {
+            .camera-feed {
+                height: 300px;
+            }
+        }
+        
+        @keyframes flash {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="noise-overlay"></div>
+    
+    <header>
+        <div class="logo">
+            <h1>CYBRO</h1>
+            <div class="logo-glitch"></div>
+        </div>
+        <nav>
+            <ul>
+                <li><a href="/">Home</a></li>
+                <li><a href="about.html">About</a></li>
+                <li><a href="services.html">Services</a></li>
+                <li><a href="contact.html">Contact</a></li>
+            </ul>
+            <div class="menu-toggle">
+                <i class="fas fa-bars"></i>
+            </div>
+        </nav>
+    </header>
+    <main>
+        <div class="manual-container">
+            <div class="left-controls">
+                <div class="control-section">
+                    <h3>Movement Controls</h3>
+                    <div class="control-btn" data-key="w">
+                        <div class="key">W</div>
+                        <div class="function">Forward</div>
+                    </div>
+                    <div class="control-btn" data-key="s">
+                        <div class="key">S</div>
+                        <div class="function">Backward</div>
+                    </div>
+                    <div class="control-btn" data-key="a">
+                        <div class="key">A</div>
+                        <div class="function">Tank Left</div>
+                    </div>
+                    <div class="control-btn" data-key="d">
+                        <div class="key">D</div>
+                        <div class="function">Tank Right</div>
+                    </div>
+                    <div class="control-btn" data-key="q">
+                        <div class="key">Q</div>
+                        <div class="function">Soft Left</div>
+                    </div>
+                    <div class="control-btn" data-key="e">
+                        <div class="key">E</div>
+                        <div class="function">Soft Right</div>
+                    </div>
+                    <div class="control-btn" data-key="z">
+                        <div class="key">Z</div>
+                        <div class="function">Crab Left</div>
+                    </div>
+                    <div class="control-btn" data-key="c">
+                        <div class="key">C</div>
+                        <div class="function">Crab Right</div>
+                    </div>
+                    <div class="control-btn" data-key="r">
+                        <div class="key">R</div>
+                        <div class="function">Rotate CW</div>
+                    </div>
+                    <div class="control-btn" data-key="l">
+                        <div class="key">L</div>
+                        <div class="function">Rotate CCW</div>
+                    </div>
+                    <div class="control-btn" data-key="u">
+                        <div class="key">U</div>
+                        <div class="function">Fwd-Left</div>
+                    </div>
+                    <div class="control-btn" data-key="i">
+                        <div class="key">I</div>
+                        <div class="function">Fwd-Right</div>
+                    </div>
+                    <div class="control-btn" data-key="j">
+                        <div
+                        <div class="key">J</div>
+                        <div class="function">Back-Left</div>
+                    </div>
+                    <div class="control-btn" data-key="k">
+                        <div class="key">K</div>
+                        <div class="function">Back-Right</div>
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <h3>Emergency Controls</h3>
+                    <div class="control-btn" data-key="space">
+                        <div class="key">SPACE</div>
+                        <div class="function">EMERGENCY STOP</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="camera-panel">
+                <div class="camera-header">
+                    <h3 class="camera-title">Live Camera Feed</h3>
+                    <div class="action-buttons">
+                        <button id="connect-btn" class="action-btn">
+                            <i class="fas fa-plug"></i> Connect
+                        </button>
+                        <button id="disconnect-btn" class="action-btn secondary">
+                            <i class="fas fa-power-off"></i> Disconnect
+                        </button>
+                    </div>
+                </div>
+                <div class="camera-content">
+                    <div class="camera-feed">
+                        <img id="pi-camera" src="" alt="Camera Feed" style="display: none;">
+                        <div class="camera-placeholder">
+                            <div class="camera-icon">
+                                <i class="fas fa-video-slash"></i>
+                            </div>
+                            <p>Camera feed not available. Connect to the robot to start streaming.</p>
+                        </div>
+                    </div>
+                    <div class="control-info">
+                        <h4>Control Information</h4>
+                        <p>Use the keyboard controls to navigate the robot. Press SPACE for emergency stop at any time.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="right-controls">
+                <div class="control-section">
+                    <h3>Servo Controls</h3>
+                    <div class="control-btn" data-key="t">
+                        <div class="key">T</div>
+                        <div class="function">Shoulder +</div>
+                    </div>
+                    <div class="control-btn" data-key="y">
+                        <div class="key">Y</div>
+                        <div class="function">Shoulder -</div>
+                    </div>
+                    <div class="control-btn" data-key="g">
+                        <div class="key">G</div>
+                        <div class="function">Elbow +</div>
+                    </div>
+                    <div class="control-btn" data-key="h">
+                        <div class="key">H</div>
+                        <div class="function">Elbow -</div>
+                    </div>
+                    <div class="control-btn" data-key="o">
+                        <div class="key">O</div>
+                        <div class="function">Grip +</div>
+                    </div>
+                    <div class="control-btn" data-key="m">
+                        <div class="key">M</div>
+                        <div class="function">Grip -</div>
+                    </div>
+                    <div class="control-btn" data-key="arrowup">
+                        <div class="key">↑</div>
+                        <div class="function">Camera Up</div>
+                    </div>
+                    <div class="control-btn" data-key="arrowdown">
+                        <div class="key">↓</div>
+                        <div class="function">Camera Down</div>
+                    </div>
+                    <div class="control-btn" data-key="arrowright">
+                        <div class="key">→</div>
+                        <div class="function">Camera Right</div>
+                    </div>
+                    <div class="control-btn" data-key="arrowleft">
+                        <div class="key">←</div>
+                        <div class="function">Camera Left</div>
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <h3>Speed Controls</h3>
+                    <div class="control-btn" data-key="1">
+                        <div class="key">1</div>
+                        <div class="function">Slow Speed</div>
+                    </div>
+                    <div class="control-btn" data-key="2">
+                        <div class="key">2</div>
+                        <div class="function">Medium Speed</div>
+                    </div>
+                    <div class="control-btn" data-key="3">
+                        <div class="key">3</div>
+                        <div class="function">Max Speed</div>
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <h3>Other Controls</h3>
+                    <div class="control-btn" data-key="x">
+                        <div class="key">X</div>
+                        <div class="function">Stop All Motors</div>
+                    </div>
+                    <div class="control-btn" data-key="escape">
+                        <div class="key">ESC</div>
+                        <div class="function">Quit Program</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <script src="../static/keyDetection.js"></script>
+    <footer>
+        <div class="footer-content">
+            <div class="footer-logo">CYBRO</div>
+            <div class="social-links">
+                <a href="#"><i class="fab fa-twitter"></i></a>
+                <a href="#"><i class="fab fa-linkedin"></i></a>
+                <a href="#"><i class="fab fa-github"></i></a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2023 Cybro Technologies. All rights reserved.</p>
+        </div>
+    </footer>
+     
+    <script>
+        // Control buttons interaction
+        const controlButtons = document.querySelectorAll('.control-btn');
+        const connectBtn = document.getElementById('connect-btn');
+        const disconnectBtn = document.getElementById('disconnect-btn');
+        const piCamera = document.getElementById('pi-camera');
+        const cameraPlaceholder = document.querySelector('.camera-placeholder');
+        
+        // Configuration
+        const API_BASE_URL = 'http://localhost:8000'; // Change to your backend URL
+        
+        let isConnected = false;
+        let activeKeys = new Set();
+        let isChecking = false;
+        
+        // Simulate button press when clicked
+        controlButtons.forEach(button => {
+            button.addEventListener('mousedown', () => {
+                const key = button.getAttribute('data-key');
+                simulateKeyPress(key);
+                button.classList.add('active');
+            });
+            
+            button.addEventListener('mouseup', () => {
+                button.classList.remove('active');
+            });
+            
+            button.addEventListener('mouseleave', () => {
+                button.classList.remove('active');
+            });
+        });
+        
+        // Connect button functionality
+        connectBtn.addEventListener('click', async () => {
+            if (isChecking) return;
+            
+            if (!isConnected) {
+                await checkConnection();
+            }
+        });
+        
+        // Disconnect button functionality
+        disconnectBtn.addEventListener('click', () => {
+            if (isConnected) {
+                disconnectFromRaspberryPi();
+            }
+        });
+        
+        // Check connection status with the backend
+        async function checkConnection() {
+            try {
+                isChecking = true;
+                updateConnectionUI('checking');
+                
+                const response = await fetch(`${API_BASE_URL}/api/rpi/check-connection`, {
+                    method: 'POST'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                isConnected = data.connected;
+                updateConnectionUI(isConnected ? 'connected' : 'disconnected', data.error);
+                
+                // Update latency display with a simulated value if connected
+                if (isConnected) {
+                    const latency = Math.floor(Math.random() * 50) + 10; // Simulated latency between 10-60ms
+                    document.querySelector('.latency').textContent = `Latency: ${latency}ms`;
+                } else {
+                    document.querySelector('.latency').textContent = 'Latency: --ms';
+                }
+                
+            } catch (error) {
+                console.error('Error checking connection:', error);
+                isConnected = false;
+                updateConnectionUI('disconnected', 'Failed to connect to backend server');
+            } finally {
+                isChecking = false;
+            }
+        }
+        
+        // Disconnect from Raspberry Pi
+        function disconnectFromRaspberryPi() {
+            isConnected = false;
+            updateConnectionUI('disconnected');
+            document.querySelector('.latency').textContent = 'Latency: --ms';
+        }
+        
+        // Update UI based on connection status
+        function updateConnectionUI(status, error = null) {
+            const statusIndicator = document.querySelector('.status-indicator span');
+            const indicatorDot = document.querySelector('.indicator-dot');
+            
+            if (status === 'connected') {
+                statusIndicator.textContent = 'Connected';
+                indicatorDot.style.backgroundColor = '#4CAF50'; // Green
+                indicatorDot.style.animation = 'pulse 1.5s infinite';
+                connectBtn.disabled = true;
+                connectBtn.innerHTML = '<i class="fas fa-check"></i> Connected';
+                disconnectBtn.disabled = false;
+                
+                // Show camera feed (in a real implementation, you would set the actual stream URL)
+                cameraPlaceholder.style.display = 'none';
+                piCamera.style.display = 'block';
+                piCamera.src = 'https://via.placeholder.com/640x480.png?text=Camera+Feed+Active'; // Placeholder
+                
+                // Enable control buttons
+                controlButtons.forEach(btn => {
+                    btn.style.opacity = '1';
+                    btn.style.pointerEvents = 'auto';
+                });
+                
+            } else if (status === 'disconnected') {
+                statusIndicator.textContent = 'Disconnected';
+                indicatorDot.style.backgroundColor = '#F44336'; // Red
+                indicatorDot.style.animation = 'none';
+                connectBtn.disabled = false;
+                connectBtn.innerHTML = '<i class="fas fa-plug"></i> Connect';
+                disconnectBtn.disabled = true;
+                
+                // Hide camera feed
+                cameraPlaceholder.style.display = 'flex';
+                piCamera.style.display = 'none';
+                piCamera.src = '';
+                
+                // Disable control buttons
+                controlButtons.forEach(btn => {
+                    btn.style.opacity = '0.6';
+                    btn.style.pointerEvents = 'none';
+                });
+                
+            } else if (status === 'checking') {
+                statusIndicator.textContent = 'Connecting...';
+                indicatorDot.style.backgroundColor = '#FFC107'; // Yellow
+                indicatorDot.style.animation = 'pulse 0.8s infinite';
+                connectBtn.disabled = true;
+                connectBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Connecting...';
+                disconnectBtn.disabled = true;
+            }
+            
+            // Display error message if there is one
+            if (error) {
+                console.error('Connection error:', error);
+                // You could add a toast notification or error display here
+            }
+        }
+        
+        // Simulate key press for button clicks
+        function simulateKeyPress(key) {
+            // Only process if connected
+            if (!isConnected && key !== 'space') return;
+            
+            console.log(`Key pressed: ${key}`);
+            
+            // Find the corresponding button and add the key-pressed class
+            const button = document.querySelector(`.control-btn[data-key="${key}"]`);
+            if (button) {
+                button.classList.add('key-pressed');
+                setTimeout(() => {
+                    button.classList.remove('key-pressed');
+                }, 300);
+            }
+            
+            // Handle different key commands
+            switch(key) {
+                case 'space':
+                    // Emergency stop - always available even if disconnected
+                    console.log('EMERGENCY STOP');
+                    // executeScript('./emergency_stop.py');
+                    break;
+            }
+        }
+        
+        // Keyboard event listeners
+        document.addEventListener('keydown', (e) => {
+            if (activeKeys.has(e.key)) return; // Prevent key repeat
+            activeKeys.add(e.key);
+            
+            // Map key to command
+            let command = null;
+            switch(e.key.toLowerCase()) {
+                case ' ': command = 'space'; break;
+                case 'w': command = 'w'; break;
+                case 'a': command = 'a'; break;
+                case 's': command = 's'; break;
+                case 'd': command = 'd'; break;
+                case 'q': command = 'q'; break;
+                case 'e': command = 'e'; break;
+                case 'r': command = 'r'; break;
+                case 'z': command = 'z'; break;
+                case 'c': command = 'c'; break;
+                case 'l': command = 'l'; break;
+                case 'u': command = 'u'; break;
+                case 'i': command = 'i'; break;
+                case 'j': command = 'j'; break;
+                case 'k': command = 'k'; break;
+                case 't': command = 't'; break;
+                case 'y': command = 'y'; break;
+                case 'g': command = 'g'; break;
+                case 'h': command = 'h'; break;
+                case 'o': command = 'o'; break;
+                case 'm': command = 'm'; break;
+                case '1': command = '1'; break;
+                case '2': command = '2'; break;
+                case '3': command = '3'; break;
+                case 'x': command = 'x'; break;
+                case 'escape': command = 'escape'; break;
+                case 'arrowup': command = 'arrowup'; break;
+                case 'arrowdown': command = 'arrowdown'; break;
+                case 'arrowleft': command = 'arrowleft'; break;
+                case 'arrowright': command = 'arrowright'; break;
+            }
+            
+            if (command) {
+                simulateKeyPress(command);
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            activeKeys.delete(e.key);
+        });
+        
+        // Initialize UI on page load
+        window.addEventListener('load', () => {
+            // Create status bar since it was removed from HTML
+            const cameraPanel = document.querySelector('.camera-panel');
+            const statusBar = document.createElement('div');
+            statusBar.className = 'status-bar';
+            statusBar.innerHTML = `
+                <div class="status-indicator">
+                    <div class="indicator-dot"></div>
+                    <span>Disconnected</span>
+                </div>
+                <div class="latency">Latency: --ms</div>
+            `;
+            cameraPanel.appendChild(statusBar);
+            
+            updateConnectionUI('disconnected');
+            // Disable control buttons initially
+            controlButtons.forEach(btn => {
+                btn.style.opacity = '0.6';
+                btn.style.pointerEvents = 'none';
+            });
+            
+            // Add key-pressed class for visual feedback
+            document.querySelectorAll('.control-btn').forEach(btn => {
+                btn.addEventListener('mousedown', function() {
+                    this.classList.add('key-pressed');
+                });
+                
+                btn.addEventListener('mouseup', function() {
+                    this.classList.remove('key-pressed');
+                });
+                
+                btn.addEventListener('mouseleave', function() {
+                    this.classList.remove('key-pressed');
+                });
+            });
+        });
+        
+        // Function to send commands to the backend
+        async function sendCommand(command, value = null) {
+            if (!isConnected && command !== 'emergency_stop') return;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/rpi/command`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        command: command,
+                        value: value
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                return data;
+                
+            } catch (error) {
+                console.error('Error sending command:', error);
+                return { success: false, error: error.message };
+            }
+        }
+        
+        // Function to execute a Python script on the backend
+        async function executeScript(scriptPath, args = []) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/rpi/execute-script`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        script: scriptPath,
+                        args: args
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                return data;
+                
+            } catch (error) {
+                console.error('Error executing script:', error);
+                return { success: false, error: error.message };
+            }
+        }
+        
+        // Add pulse animation for the indicator dot
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes pulse {
+                0% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+                50% {
+                    transform: scale(1.2);
+                    opacity: 0.7;
+                }
+                100% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+        
+        // Add key-pressed animation
+        const keyPressedStyle = document.createElement('style');
+        keyPressedStyle.textContent = `
+            .key-pressed {
+                transform: translateY(2px) !important;
+                background-color: var(--primary-color) !important;
+                color: var(--bg-color) !important;
+                box-shadow: 0 0 15px rgba(0, 255, 255, 0.5) !important;
+            }
+            
+            .key-pressed .key {
+                background-color: rgba(0, 0, 0, 0.5) !important;
+                color: white !important;
+            }
+            
+            .key-pressed .function {
+                color: var(--bg-color) !important;
+            }
+        `;
+        document.head.appendChild(keyPressedStyle);
+        
+        // Periodically check connection status (every 10 seconds)
+        setInterval(() => {
+            if (isConnected) {
+                // Update latency with a simulated value
+                const latency = Math.floor(Math.random() * 50) + 10;
+                document.querySelector('.latency').textContent = `Latency: ${latency}ms`;
+            }
+        }, 10000);
+    </script>
+</body>
+</html>
